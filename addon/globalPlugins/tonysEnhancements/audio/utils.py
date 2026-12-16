@@ -10,6 +10,7 @@ from pycaw.utils import AudioSession, AudioUtilities
 from dataclasses import dataclass, field
 from comtypes import COMError
 from threading import Lock
+import threading
 from pycaw.api.audiopolicy import IAudioSessionControl2
 import weakref
 import globalVars
@@ -96,10 +97,11 @@ class _AudioSessionNotificationListener(AudioSessionNotification):
 						# This process must be NVDA running on secure screen.
 						# We shouldn't change volume of such process.
 						return
-			audioSessionEventsListener = _AudioSessionEventsListener(self.callback(), pid, new_session)
-			new_session.register_notification(audioSessionEventsListener)
-			with self.callback()._lock:
-				self.callback()._audioSessionEventListeners.add(audioSessionEventsListener)
+			if threading.current_thread() is threading.main_thread():
+				audioSessionEventsListener = _AudioSessionEventsListener(self.callback(), pid, new_session)
+				new_session.register_notification(audioSessionEventsListener)
+				with self.callback()._lock:
+					self.callback()._audioSessionEventListeners.add(audioSessionEventsListener)
 			self.callback().onSessionUpdate(new_session)
 		except Exception:
 			return
